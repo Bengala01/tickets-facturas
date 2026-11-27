@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { supabase } from "./supabase.js";
-import { CATEGORIAS, claveComercio, normalizarUrl } from "./catalogos.js";
+import { CATEGORIAS, normalizarUrl } from "./catalogos.js";
+import { resolverPortal, recordarPortal } from "./portales.js";
 import { ocrLocal, parsearTexto, parsearRespuestaClaude, PROMPT_CLAUDE } from "./lectura.js";
 
 // Reduce la foto a máx. 1600 px y JPEG para que suba rápido y cueste menos leerla.
@@ -30,11 +31,8 @@ export default function Escanear({ ir, perfiles, session }) {
   const [respuesta, setRespuesta] = useState("");
   const porDefecto = perfiles.find((p) => p.predeterminado) ?? perfiles[0];
 
-  const portalGuardado = async (comercio, portal) => {
-    const { data: g } = await supabase.from("portales_usuario")
-      .select("portal_url").eq("comercio_clave", claveComercio(comercio)).maybeSingle();
-    return normalizarUrl(g?.portal_url || portal);
-  };
+  const portalGuardado = (comercio, portal) => resolverPortal(comercio, portal);
+  const [portalEditado, setPortalEditado] = useState(false);
 
   const tomar = async (e) => {
     const file = e.target.files?.[0];
@@ -93,9 +91,7 @@ export default function Escanear({ ir, perfiles, session }) {
       ...t, portal_url: normalizarUrl(t.portal_url) || null, total: t.total === "" ? null : Number(t.total), fecha: t.fecha || null, foto_path: ruta,
     }).select("id").single();
     if (error) { setError(error.message); return setEstado("revisar"); }
-    if (t.portal_url && t.comercio) {
-      await supabase.from("portales_usuario").upsert({ comercio_clave: claveComercio(t.comercio), portal_url: normalizarUrl(t.portal_url), updated_at: new Date().toISOString() });
-    }
+    if (t.portal_url && t.comercio) await recordarPortal(t.comercio, t.portal_url, { compartir: portalEditado });
     ir("detalle", { id: data.id });
   };
 
@@ -157,7 +153,7 @@ export default function Escanear({ ir, perfiles, session }) {
               <input className="mono" value={v} onChange={(e) => setT({ ...t, datos_facturacion: { ...t.datos_facturacion, [k]: e.target.value } })} />
             </label>
           ))}
-          <label>Portal de facturación<input type="url" placeholder="https://…" {...campo("portal_url")} /></label>
+          <label>Portal de facturación<input type="url" placeholder="https://…" value={t.portal_url} onChange={(e) => { setPortalEditado(true); setT({ ...t, portal_url: e.target.value }); }} /></label>
           <label>Facturar a
             <select {...campo("perfil_id")}>{perfiles.map((p) => <option key={p.id} value={p.id}>{p.alias} · {p.rfc}</option>)}</select>
           </label>

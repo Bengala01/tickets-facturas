@@ -5,6 +5,7 @@ import Perfiles from "./Perfiles.jsx";
 import Escanear from "./Escanear.jsx";
 import Tickets from "./Tickets.jsx";
 import Detalle from "./Detalle.jsx";
+import Herramientas from "./Herramientas.jsx";
 
 export default function App() {
   const [session, setSession] = useState(undefined);
@@ -46,6 +47,7 @@ export default function App() {
         {vista.nombre === "tickets" && <Tickets ir={ir} perfiles={perfiles} />}
         {vista.nombre === "escanear" && <Escanear ir={ir} perfiles={perfiles} session={session} />}
         {vista.nombre === "detalle" && <Detalle id={vista.id} ir={ir} perfiles={perfiles} />}
+        {vista.nombre === "mas" && <Herramientas perfiles={perfiles} />}
         {vista.nombre === "perfiles" && <Perfiles perfiles={perfiles} recargar={cargarPerfiles} ir={ir} />}
       </main>
 
@@ -53,6 +55,7 @@ export default function App() {
         <button className={vista.nombre === "tickets" ? "activo" : ""} onClick={() => ir("tickets")}>📋<span>Tickets</span></button>
         <button className="escanear" onClick={() => ir("escanear")} disabled={perfiles.length === 0}>📷<span>Escanear</span></button>
         <button className={vista.nombre === "perfiles" ? "activo" : ""} onClick={() => ir("perfiles")}>👤<span>Mis RFC</span></button>
+        <button className={vista.nombre === "mas" ? "activo" : ""} onClick={() => ir("mas")}>✨<span>Más</span></button>
       </nav>
     </div>
   );

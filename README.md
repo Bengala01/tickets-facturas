@@ -5,14 +5,18 @@ los clasifica y te deja facturarlos rápido con los datos de tu RFC.
 
 ## Qué hace
 
-- **Cuentas separadas**: cada persona entra con su correo (código de 6 dígitos, sin contraseña) y solo ve sus tickets.
+- **Cuentas separadas**: cada persona entra con correo y contraseña y solo ve sus tickets.
 - **Varios RFC por persona**: RFC, razón social, régimen fiscal, CP, uso de CFDI y correo.
 - **Escanear (gratis)**: abre la cámara y lee el ticket en el mismo celular (OCR con Tesseract): comercio, total, fecha, folio, sucursal, RFC y portal si viene impreso.
 - **Leer con Claude (opcional, sin costo extra)**: si faltan datos, comparte la foto a tu app de Claude, copia la respuesta y la app llena los campos.
 - **Categorías**: súper y comida, gasolina, restaurantes, tiendas, ropa, farmacia, servicios, otros.
 - **Facturar**: abre el portal del comercio y muestra cada dato con botón de *copiar*. La app recuerda el portal de cada comercio.
 - **Correo**: comparte la foto del ticket con todos los datos (o abre un correo prellenado).
-- **Pendientes**: total por facturar y aviso de tickets que vencen a fin de mes.
+- **Pendientes y plazos**: total por facturar y aviso de tickets por vencer según el plazo de cada comercio (directorio en `src/directorio.js`).
+- **Portales compartidos**: cuando alguien corrige el portal de un comercio, los demás usuarios lo reciben.
+- **Llenado automático (computadora)**: marcador "Llenar factura" que llena los campos del portal con los datos copiados.
+- **Facturas**: sube XML/PDF; la app los liga a su ticket por total y RFC y lo marca como facturado.
+- **Reporte Excel** del mes y **recordatorio** mensual en el calendario (.ics).
 
 ## Cómo está hecha
 

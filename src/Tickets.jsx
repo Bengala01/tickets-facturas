@@ -1,22 +1,9 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase.js";
 import { CATEGORIAS, pesos } from "./catalogos.js";
+import { fechaLimite, diasRestantes } from "./directorio.js";
 
-// Muchos comercios solo permiten facturar dentro del mes de compra.
-const venceProntoEsteMes = (fecha) => {
-  if (!fecha) return false;
-  const f = new Date(fecha + "T12:00:00");
-  const hoy = new Date();
-  const finMes = new Date(f.getFullYear(), f.getMonth() + 1, 0);
-  const dias = (finMes - hoy) / 86400000;
-  return dias >= 0 && dias <= 5;
-};
-const delMesPasado = (fecha) => {
-  if (!fecha) return false;
-  const f = new Date(fecha + "T12:00:00");
-  const hoy = new Date();
-  return f.getFullYear() * 12 + f.getMonth() < hoy.getFullYear() * 12 + hoy.getMonth();
-};
+const diasPara = (t) => diasRestantes(fechaLimite(t.fecha, t.comercio, t.datos_facturacion?.["Fecha límite para facturar"]));
 
 export default function Tickets({ ir, perfiles }) {
   const [tickets, setTickets] = useState(null);
@@ -24,7 +11,7 @@ export default function Tickets({ ir, perfiles }) {
   const [cat, setCat] = useState("todas");
 
   useEffect(() => {
-    supabase.from("tickets").select("id,comercio,categoria,total,fecha,estado,perfil_id,created_at")
+    supabase.from("tickets").select("id,comercio,categoria,total,fecha,estado,perfil_id,created_at,datos_facturacion")
       .order("created_at", { ascending: false }).limit(500)
       .then(({ data }) => setTickets(data ?? []));
   }, []);
@@ -33,7 +20,7 @@ export default function Tickets({ ir, perfiles }) {
 
   const visibles = tickets.filter((t) => (estado === "todos" || t.estado === estado) && (cat === "todas" || t.categoria === cat));
   const pendientes = tickets.filter((t) => t.estado === "pendiente");
-  const urgentes = pendientes.filter((t) => venceProntoEsteMes(t.fecha));
+  const urgentes = pendientes.filter((t) => { const d = diasPara(t); return d != null && d >= 0 && d <= 5; });
   const totalPend = pendientes.reduce((s, t) => s + Number(t.total || 0), 0);
   const alias = (id) => perfiles.find((p) => p.id === id)?.alias;
 
@@ -44,7 +31,7 @@ export default function Tickets({ ir, perfiles }) {
         <div><b>{pesos(totalPend)}</b><span>pendiente</span></div>
       </div>
       {urgentes.length > 0 && (
-        <div className="aviso">⏰ {urgentes.length} ticket(s) de este mes: factúralos antes de fin de mes.</div>
+        <div className="aviso">⏰ {urgentes.length} ticket(s) vencen en los próximos 5 días. ¡Factúralos ya!</div>
       )}
 
       <div className="filtros">
@@ -75,7 +62,7 @@ export default function Tickets({ ir, perfiles }) {
             <b>{t.comercio || "Sin nombre"}</b>
             <small>
               {t.fecha ?? "sin fecha"}{alias(t.perfil_id) ? ` · ${alias(t.perfil_id)}` : ""}
-              {t.estado === "pendiente" && delMesPasado(t.fecha) && <span className="chip alerta">mes pasado</span>}
+              {t.estado === "pendiente" && (() => { const d = diasPara(t); return d == null ? null : d < 0 ? <span className="chip alerta">vencido</span> : d <= 5 ? <span className="chip alerta">vence en {d}d</span> : null; })()}
               {t.estado === "facturado" && <span className="chip ok">facturado</span>}
             </small>
           </span>
