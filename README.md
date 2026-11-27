@@ -28,7 +28,6 @@ los clasifica y te deja facturarlos rápido con los datos de tu RFC.
 1. **Supabase**: crea un proyecto y ejecuta `supabase/migrations/001_init.sql` en el SQL Editor.
 2. *(Opcional, de pago)* Lectura automática con la API de Claude: `supabase/functions/leer-ticket` está lista
    pero la app no la usa por ahora. Requiere el secreto `ANTHROPIC_API_KEY`.
-3. *(Paso eliminado)*
 4. **Correo de acceso**: en Supabase → Authentication → Email Templates → *Magic Link*, agrega `{{ .Token }}` para que llegue el código de 6 dígitos.
    En Authentication → URL Configuration pon la URL donde publiques la app.
 5. **App**: copia `.env.example` a `.env` con la URL y la clave pública (anon) de tu proyecto, y:
