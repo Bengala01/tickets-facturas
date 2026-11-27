@@ -7,7 +7,8 @@ los clasifica y te deja facturarlos rápido con los datos de tu RFC.
 
 - **Cuentas separadas**: cada persona entra con su correo (código de 6 dígitos, sin contraseña) y solo ve sus tickets.
 - **Varios RFC por persona**: RFC, razón social, régimen fiscal, CP, uso de CFDI y correo.
-- **Escanear**: abre la cámara, la IA lee comercio, total, fecha, folio, sucursal, códigos de facturación y la URL del portal si viene impresa.
+- **Escanear (gratis)**: abre la cámara y lee el ticket en el mismo celular (OCR con Tesseract): comercio, total, fecha, folio, sucursal, RFC y portal si viene impreso.
+- **Leer con Claude (opcional, sin costo extra)**: si faltan datos, comparte la foto a tu app de Claude, copia la respuesta y la app llena los campos.
 - **Categorías**: súper y comida, gasolina, restaurantes, tiendas, ropa, farmacia, servicios, otros.
 - **Facturar**: abre el portal del comercio y muestra cada dato con botón de *copiar*. La app recuerda el portal de cada comercio.
 - **Correo**: comparte la foto del ticket con todos los datos (o abre un correo prellenado).
@@ -19,15 +20,15 @@ los clasifica y te deja facturarlos rápido con los datos de tu RFC.
 |---|---|
 | App | React + Vite, PWA |
 | Usuarios, datos y fotos | Supabase (Auth, Postgres con RLS, Storage) |
-| Lectura de tickets | Edge Function `leer-ticket` → API de Claude |
+| Lectura de tickets | Tesseract.js en el celular; opcionalmente la app de Claude del usuario |
 | Hosting | Vercel o Netlify (gratis) |
 
 ## Puesta en marcha
 
 1. **Supabase**: crea un proyecto y ejecuta `supabase/migrations/001_init.sql` en el SQL Editor.
-2. **Clave de IA**: en Supabase → Edge Functions → Secrets agrega `ANTHROPIC_API_KEY`
-   (se obtiene en https://console.anthropic.com → API Keys).
-3. **Función**: `supabase functions deploy leer-ticket` (o pega `supabase/functions/leer-ticket/index.ts` en el editor de funciones del panel).
+2. *(Opcional, de pago)* Lectura automática con la API de Claude: `supabase/functions/leer-ticket` está lista
+   pero la app no la usa por ahora. Requiere el secreto `ANTHROPIC_API_KEY`.
+3. *(Paso eliminado)*
 4. **Correo de acceso**: en Supabase → Authentication → Email Templates → *Magic Link*, agrega `{{ .Token }}` para que llegue el código de 6 dígitos.
    En Authentication → URL Configuration pon la URL donde publiques la app.
 5. **App**: copia `.env.example` a `.env` con la URL y la clave pública (anon) de tu proyecto, y:

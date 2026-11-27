@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { supabase } from "./supabase.js";
 import { CATEGORIAS, claveComercio } from "./catalogos.js";
+import { ocrLocal, parsearTexto, parsearRespuestaClaude, PROMPT_CLAUDE } from "./lectura.js";
 
 // Reduce la foto a máx. 1600 px y JPEG para que suba rápido y cueste menos leerla.
 async function comprimir(file) {
@@ -25,51 +26,63 @@ export default function Escanear({ ir, perfiles, session }) {
   const [estado, setEstado] = useState("inicio"); // inicio | leyendo | revisar | guardando
   const [error, setError] = useState("");
   const [t, setT] = useState(null);
+  const [progreso, setProgreso] = useState(0);
+  const [respuesta, setRespuesta] = useState("");
   const porDefecto = perfiles.find((p) => p.predeterminado) ?? perfiles[0];
+
+  const portalGuardado = async (comercio, portal) => {
+    const { data: g } = await supabase.from("portales_usuario")
+      .select("portal_url").eq("comercio_clave", claveComercio(comercio)).maybeSingle();
+    let url = g?.portal_url || portal || "";
+    if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+    return url;
+  };
 
   const tomar = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setError(""); setEstado("leyendo");
+    setError(""); setProgreso(0); setEstado("leyendo");
     try {
       const f = await comprimir(file);
       setFoto(f);
-      const { data, error } = await supabase.functions.invoke("leer-ticket", {
-        body: { imagen_base64: f.base64, media_type: "image/jpeg" },
-      });
-      if (error) {
-        const msg = await error.context?.json?.().then((j) => j.error).catch(() => null);
-        throw new Error(msg || "No se pudo leer el ticket");
-      }
-      const x = data.ticket;
-      if (!x.es_ticket) setError("Esto no parece un ticket. Revisa los datos o toma otra foto.");
-
-      let portal = x.url_facturacion;
-      const { data: guardado } = await supabase.from("portales_usuario")
-        .select("portal_url").eq("comercio_clave", claveComercio(x.comercio)).maybeSingle();
-      if (guardado) portal = guardado.portal_url;
-      if (portal && !/^https?:\/\//i.test(portal)) portal = "https://" + portal;
-
-      setT({
-        comercio: x.comercio ?? "",
-        rfc_emisor: x.rfc_emisor ?? "",
-        sucursal: x.sucursal ?? "",
-        categoria: x.categoria ?? "otros",
-        total: x.total ?? "",
-        fecha: x.fecha ?? "",
-        folio: x.folio ?? "",
-        portal_url: portal ?? "",
-        perfil_id: porDefecto?.id,
-        datos_facturacion: {
-          ...Object.fromEntries((x.datos_facturacion ?? []).map((d) => [d.campo, d.valor])),
-          ...(x.fecha_limite_facturacion ? { "Fecha límite para facturar": x.fecha_limite_facturacion } : {}),
-        },
-      });
+      const texto = await ocrLocal(f.blob, setProgreso);
+      const x = parsearTexto(texto);
+      setT({ ...x, portal_url: await portalGuardado(x.comercio, x.portal_url), perfil_id: porDefecto?.id });
       setEstado("revisar");
     } catch (err) {
-      setError(err.message); setEstado("inicio");
+      console.error(err);
+      setError("No se pudo leer la foto. Intenta de nuevo con más luz.");
+      setEstado("inicio");
     } finally {
       e.target.value = "";
+    }
+  };
+
+  // Comparte la foto con la app de Claude del usuario (sin costo extra para la app).
+  const enviarAClaude = async () => {
+    await navigator.clipboard?.writeText(PROMPT_CLAUDE).catch(() => {});
+    const archivo = new File([foto.blob], "ticket.jpg", { type: "image/jpeg" });
+    try {
+      if (navigator.canShare?.({ files: [archivo] })) {
+        await navigator.share({ files: [archivo], text: PROMPT_CLAUDE });
+        return;
+      }
+    } catch (err) {
+      if (err.name === "AbortError") return;
+    }
+    // Computadora u otro navegador: descarga la foto y abre Claude con las instrucciones.
+    const a = document.createElement("a");
+    a.href = foto.url; a.download = "ticket.jpg"; a.click();
+    window.open("https://claude.ai/new?q=" + encodeURIComponent(PROMPT_CLAUDE), "_blank", "noopener");
+  };
+
+  const usarRespuestaClaude = async () => {
+    try {
+      const x = parsearRespuestaClaude(respuesta);
+      setT({ ...x, portal_url: await portalGuardado(x.comercio, x.portal_url), perfil_id: t.perfil_id });
+      setRespuesta(""); setError("");
+    } catch (err) {
+      setError(err.message);
     }
   };
 
@@ -106,7 +119,8 @@ export default function Escanear({ ir, perfiles, session }) {
         <div className="tarjeta centro-col">
           {foto && <img className="miniatura" src={foto.url} alt="" />}
           <div className="spinner" />
-          <p>Leyendo el ticket…</p>
+          <p>Leyendo el ticket… {progreso > 0 && `${progreso}%`}</p>
+          <p className="tenue">La primera vez tarda un poco más mientras se descarga el lector.</p>
         </div>
       )}
 
@@ -115,6 +129,16 @@ export default function Escanear({ ir, perfiles, session }) {
           <img className="miniatura" src={foto.url} alt="Ticket" />
           <h2>Revisa los datos</h2>
           {error && <p className="error">{error}</p>}
+          <details className="claude">
+            <summary>¿Faltan datos? Léelo con tu app de Claude</summary>
+            <ol>
+              <li><button type="button" onClick={enviarAClaude}>📤 Enviar foto a Claude</button>
+                <small>Elige Claude al compartir. Las instrucciones ya van incluidas (y copiadas, por si hay que pegarlas).</small></li>
+              <li>Copia la respuesta de Claude y pégala aquí:
+                <textarea rows={4} value={respuesta} onChange={(e) => setRespuesta(e.target.value)} placeholder='{"comercio": …}' /></li>
+            </ol>
+            <button type="button" className="primario" disabled={!respuesta.trim()} onClick={usarRespuestaClaude}>Llenar con la respuesta</button>
+          </details>
           <div className="categorias">
             {Object.entries(CATEGORIAS).map(([k, c]) => (
               <button key={k} type="button" className={t.categoria === k ? "chip-sel activo" : "chip-sel"} onClick={() => setT({ ...t, categoria: k })}>

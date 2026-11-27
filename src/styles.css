@@ -73,3 +73,8 @@ main { padding: 16px; }
 .copiable em { font-style: normal; color: var(--primario); font-size: .8rem; align-self: center; }
 .spinner { width: 36px; height: 36px; border: 4px solid var(--borde); border-top-color: var(--primario); border-radius: 50%; animation: g 0.8s linear infinite; }
 @keyframes g { to { transform: rotate(360deg); } }
+.claude { border: 1px dashed var(--borde); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+.claude summary { cursor: pointer; color: var(--primario); font-weight: 600; }
+.claude ol { padding-left: 20px; } .claude li { margin: 10px 0; }
+.claude small { display: block; color: var(--tenue); margin-top: 4px; }
+textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 10px; background: var(--fondo); font: inherit; color: inherit; margin-top: 6px; }
