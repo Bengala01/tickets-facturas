@@ -1,0 +1,155 @@
+import { useEffect, useState } from "react";
+import { supabase } from "./supabase.js";
+import { CATEGORIAS, nombreRegimen, nombreUso, pesos } from "./catalogos.js";
+
+function Copiable({ etiqueta, valor }) {
+  const [ok, setOk] = useState(false);
+  if (!valor) return null;
+  const copiar = async () => {
+    await navigator.clipboard.writeText(String(valor));
+    setOk(true); setTimeout(() => setOk(false), 1200);
+  };
+  return (
+    <button className="copiable" onClick={copiar}>
+      <small>{etiqueta}</small>
+      <span className="mono">{valor}</span>
+      <em>{ok ? "✓ copiado" : "copiar"}</em>
+    </button>
+  );
+}
+
+export default function Detalle({ id, ir, perfiles }) {
+  const [t, setT] = useState(null);
+  const [fotoUrl, setFotoUrl] = useState(null);
+
+  useEffect(() => {
+    supabase.from("tickets").select("*").eq("id", id).single().then(async ({ data }) => {
+      setT(data);
+      if (data?.foto_path) {
+        const { data: s } = await supabase.storage.from("tickets").createSignedUrl(data.foto_path, 3600);
+        setFotoUrl(s?.signedUrl);
+      }
+    });
+  }, [id]);
+
+  if (!t) return <div className="centro">Cargando…</div>;
+  const p = perfiles.find((x) => x.id === t.perfil_id);
+  const extra = Object.entries(t.datos_facturacion ?? {});
+
+  const resumen = [
+    `Ticket: ${t.comercio ?? ""} ${t.sucursal ? "(" + t.sucursal + ")" : ""}`,
+    `Fecha: ${t.fecha ?? ""}  Total: ${pesos(t.total)}`,
+    t.folio && `Folio: ${t.folio}`,
+    ...extra.map(([k, v]) => `${k}: ${v}`),
+    "",
+    p && "Datos para la factura:",
+    p && `RFC: ${p.rfc}`,
+    p && `Razón social: ${p.razon_social}`,
+    p && `Régimen fiscal: ${p.regimen_fiscal} ${nombreRegimen(p.regimen_fiscal)}`,
+    p && `Código postal: ${p.codigo_postal}`,
+    p && `Uso de CFDI: ${p.uso_cfdi} ${nombreUso(p.uso_cfdi)}`,
+    p && `Correo: ${p.correo}`,
+  ].filter((x) => x !== false && x != null).join("\n");
+
+  const cambiar = async (cambios) => {
+    const { data } = await supabase.from("tickets").update(cambios).eq("id", id).select().single();
+    if (data) setT(data);
+  };
+
+  const abrirPortal = () => {
+    const url = t.portal_url || `https://www.google.com/search?q=${encodeURIComponent("facturación " + (t.comercio ?? "") + " portal")}`;
+    window.open(url, "_blank", "noopener");
+  };
+
+  // Comparte por correo (u otra app) la foto del ticket con los datos fiscales.
+  const compartir = async () => {
+    const asunto = `Solicitud de factura · ${t.comercio ?? "ticket"} ${t.fecha ?? ""}`;
+    const cuerpo = `Hola, solicito la factura del siguiente consumo:\n\n${resumen}\n\nGracias.`;
+    try {
+      if (fotoUrl && navigator.canShare) {
+        const blob = await fetch(fotoUrl).then((r) => r.blob());
+        const file = new File([blob], `ticket-${t.fecha ?? "foto"}.jpg`, { type: "image/jpeg" });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: asunto, text: cuerpo, files: [file] });
+          return;
+        }
+      }
+    } catch (e) {
+      if (e.name === "AbortError") return;
+    }
+    window.location.href = `mailto:?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
+  };
+
+  const borrar = async () => {
+    if (!window.confirm("¿Borrar este ticket?")) return;
+    if (t.foto_path) await supabase.storage.from("tickets").remove([t.foto_path]);
+    await supabase.from("tickets").delete().eq("id", id);
+    ir("tickets");
+  };
+
+  return (
+    <section>
+      <button className="link" onClick={() => ir("tickets")}>← Tickets</button>
+      <div className="tarjeta">
+        <div className="fila-sep">
+          <h2>{CATEGORIAS[t.categoria]?.icono} {t.comercio || "Ticket"}</h2>
+          <span className={t.estado === "facturado" ? "chip ok" : "chip"}>{t.estado}</span>
+        </div>
+        <div className="tenue">{t.fecha} · {pesos(t.total)} {t.sucursal && `· ${t.sucursal}`}</div>
+        {fotoUrl && <a href={fotoUrl} target="_blank" rel="noreferrer"><img className="miniatura" src={fotoUrl} alt="Ticket" /></a>}
+      </div>
+
+      <div className="acciones">
+        <button className="primario grande" onClick={abrirPortal}>🌐 {t.portal_url ? "Abrir portal de facturación" : "Buscar portal de facturación"}</button>
+        <div className="fila">
+          <button onClick={compartir}>✉️ Enviar por correo</button>
+          <button onClick={() => navigator.clipboard.writeText(resumen)}>📋 Copiar todo</button>
+        </div>
+      </div>
+
+      <h3>Datos del ticket</h3>
+      <div className="copiables">
+        <Copiable etiqueta="Folio / Ticket" valor={t.folio} />
+        <Copiable etiqueta="Total" valor={t.total} />
+        <Copiable etiqueta="Fecha" valor={t.fecha} />
+        <Copiable etiqueta="Sucursal / Estación" valor={t.sucursal} />
+        {extra.map(([k, v]) => <Copiable key={k} etiqueta={k} valor={v} />)}
+      </div>
+
+      <h3>Facturar a {p ? p.alias : ""}</h3>
+      {p ? (
+        <div className="copiables">
+          <Copiable etiqueta="RFC" valor={p.rfc} />
+          <Copiable etiqueta="Razón social" valor={p.razon_social} />
+          <Copiable etiqueta="Código postal" valor={p.codigo_postal} />
+          <Copiable etiqueta={`Régimen · ${nombreRegimen(p.regimen_fiscal)}`} valor={p.regimen_fiscal} />
+          <Copiable etiqueta={`Uso CFDI · ${nombreUso(p.uso_cfdi)}`} valor={p.uso_cfdi} />
+          <Copiable etiqueta="Correo" valor={p.correo} />
+        </div>
+      ) : <p className="tenue">Elige un RFC abajo.</p>}
+
+      <div className="tarjeta formulario">
+        <label>Facturar a
+          <select value={t.perfil_id ?? ""} onChange={(e) => cambiar({ perfil_id: e.target.value })}>
+            {perfiles.map((x) => <option key={x.id} value={x.id}>{x.alias} · {x.rfc}</option>)}
+          </select>
+        </label>
+        <label>Categoría
+          <select value={t.categoria} onChange={(e) => cambiar({ categoria: e.target.value })}>
+            {Object.entries(CATEGORIAS).map(([k, c]) => <option key={k} value={k}>{c.icono} {c.nombre}</option>)}
+          </select>
+        </label>
+        <label>Portal de facturación
+          <input type="url" defaultValue={t.portal_url ?? ""} placeholder="https://…" onBlur={(e) => e.target.value !== (t.portal_url ?? "") && cambiar({ portal_url: e.target.value || null })} />
+        </label>
+      </div>
+
+      <div className="fila">
+        {t.estado !== "facturado"
+          ? <button className="primario" onClick={() => cambiar({ estado: "facturado" })}>✓ Ya lo facturé</button>
+          : <button onClick={() => cambiar({ estado: "pendiente" })}>Marcar pendiente</button>}
+        <button className="peligro" onClick={borrar}>Borrar</button>
+      </div>
+    </section>
+  );
+}
