@@ -138,6 +138,9 @@ export default function Detalle({ id, ir, perfiles }) {
       ) : <p className="tenue">Elige un RFC abajo.</p>}
 
       <div className="tarjeta formulario">
+        <label>Comercio
+          <input defaultValue={t.comercio ?? ""} onBlur={(e) => e.target.value !== (t.comercio ?? "") && cambiar({ comercio: e.target.value })} />
+        </label>
         <label>Facturar a
           <select value={t.perfil_id ?? ""} onChange={(e) => cambiar({ perfil_id: e.target.value })}>
             {perfiles.map((x) => <option key={x.id} value={x.id}>{x.alias} · {x.rfc}</option>)}
