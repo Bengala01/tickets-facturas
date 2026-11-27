@@ -78,3 +78,6 @@ main { padding: 16px; }
 .claude ol { padding-left: 20px; } .claude li { margin: 10px 0; }
 .claude small { display: block; color: var(--tenue); margin-top: 4px; }
 textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 10px; background: var(--fondo); font: inherit; color: inherit; margin-top: 6px; }
+.pestanas { display: flex; gap: 6px; margin-top: 20px; background: var(--borde); padding: 4px; border-radius: 12px; }
+.pestanas button { flex: 1; border: 0; background: none; }
+.pestanas button.activo { background: var(--tarjeta); font-weight: 600; }

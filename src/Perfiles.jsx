@@ -33,6 +33,13 @@ export default function Perfiles({ perfiles, recargar, ir }) {
     recargar();
   };
 
+  const ponerClave = async () => {
+    const password = window.prompt("Nueva contraseña (mínimo 6 caracteres):");
+    if (!password) return;
+    const { error } = await supabase.auth.updateUser({ password });
+    window.alert(error ? "No se pudo: " + error.message : "Listo. Ya puedes entrar con tu correo y esta contraseña.");
+  };
+
   const campo = (k) => ({ value: editando[k], onChange: (e) => setEditando({ ...editando, [k]: e.target.value }) });
 
   if (editando) {
@@ -80,6 +87,7 @@ export default function Perfiles({ perfiles, recargar, ir }) {
         </div>
       ))}
       <button className="primario ancho" onClick={() => setEditando({ ...VACIO })}>+ Agregar RFC</button>
+      <button className="link ancho" onClick={ponerClave}>🔑 Poner o cambiar mi contraseña</button>
       <button className="link ancho" onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
     </section>
   );
