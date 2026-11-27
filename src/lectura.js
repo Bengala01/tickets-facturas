@@ -73,8 +73,13 @@ export function parsearTexto(texto) {
   // El nombre del comercio suele estar en las primeras líneas con letras.
   const comercio = lineas.slice(0, 5).find((l) => /[A-Za-zÁÉÍÓÚÑ]{3,}/.test(l) && !/rfc|r\.f\.c|regimen|c\.p\.|calle|av\.|col\./i.test(l)) || "";
 
+  // Si el nombre salió ilegible, usa el dominio de su página (p. ej. bodegasalianza.com).
+  let nombre = comercio.replace(/[^\wÁÉÍÓÚÑáéíóúñ&.,' -]/g, "").trim().slice(0, 60);
+  const dominio = (url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").split(/[./]/)[0] || "");
+  if (dominio && !/[A-Za-zÁÉÍÓÚÑ]{4,}/.test(nombre)) nombre = dominio.charAt(0).toUpperCase() + dominio.slice(1);
+
   return {
-    comercio: comercio.replace(/[^\wÁÉÍÓÚÑáéíóúñ&.,' -]/g, "").trim().slice(0, 60),
+    comercio: nombre,
     rfc_emisor: rfc,
     sucursal: sucursal.trim(),
     categoria: categorizar(plano),

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase.js";
-import { CATEGORIAS, nombreRegimen, nombreUso, pesos } from "./catalogos.js";
+import { CATEGORIAS, nombreRegimen, nombreUso, pesos, normalizarUrl, claveComercio } from "./catalogos.js";
 
 function Copiable({ etiqueta, valor }) {
   const [ok, setOk] = useState(false);
@@ -56,8 +56,17 @@ export default function Detalle({ id, ir, perfiles }) {
     if (data) setT(data);
   };
 
+  // Guarda el portal en el ticket y lo recuerda para los siguientes tickets del mismo comercio.
+  const guardarPortal = async (valor) => {
+    const url = normalizarUrl(valor);
+    await cambiar({ portal_url: url || null });
+    if (url && t.comercio) {
+      await supabase.from("portales_usuario").upsert({ comercio_clave: claveComercio(t.comercio), portal_url: url, updated_at: new Date().toISOString() });
+    }
+  };
+
   const abrirPortal = () => {
-    const url = t.portal_url || `https://www.google.com/search?q=${encodeURIComponent("facturación " + (t.comercio ?? "") + " portal")}`;
+    const url = normalizarUrl(t.portal_url) || `https://www.google.com/search?q=${encodeURIComponent("facturación " + (t.comercio ?? "") + " portal")}`;
     window.open(url, "_blank", "noopener");
   };
 
@@ -140,7 +149,7 @@ export default function Detalle({ id, ir, perfiles }) {
           </select>
         </label>
         <label>Portal de facturación
-          <input type="url" defaultValue={t.portal_url ?? ""} placeholder="https://…" onBlur={(e) => e.target.value !== (t.portal_url ?? "") && cambiar({ portal_url: e.target.value || null })} />
+          <input type="url" defaultValue={t.portal_url ?? ""} placeholder="https://…" onBlur={(e) => e.target.value !== (t.portal_url ?? "") && guardarPortal(e.target.value)} />
         </label>
       </div>
 

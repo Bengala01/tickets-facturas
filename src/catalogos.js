@@ -41,3 +41,10 @@ export const claveComercio = (c) =>
 
 export const pesos = (n) =>
   n == null ? "—" : Number(n).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
+
+// Asegura que la dirección del portal abra como sitio externo (agrega https:// si falta).
+export const normalizarUrl = (u) => {
+  const s = (u || "").trim().replace(/\s+/g, "");
+  if (!s) return "";
+  return /^https?:\/\//i.test(s) ? s : "https://" + s.replace(/^\/+/, "");
+};

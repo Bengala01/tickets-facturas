@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { supabase } from "./supabase.js";
-import { CATEGORIAS, claveComercio } from "./catalogos.js";
+import { CATEGORIAS, claveComercio, normalizarUrl } from "./catalogos.js";
 import { ocrLocal, parsearTexto, parsearRespuestaClaude, PROMPT_CLAUDE } from "./lectura.js";
 
 // Reduce la foto a máx. 1600 px y JPEG para que suba rápido y cueste menos leerla.
@@ -33,9 +33,7 @@ export default function Escanear({ ir, perfiles, session }) {
   const portalGuardado = async (comercio, portal) => {
     const { data: g } = await supabase.from("portales_usuario")
       .select("portal_url").eq("comercio_clave", claveComercio(comercio)).maybeSingle();
-    let url = g?.portal_url || portal || "";
-    if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
-    return url;
+    return normalizarUrl(g?.portal_url || portal);
   };
 
   const tomar = async (e) => {
@@ -92,11 +90,11 @@ export default function Escanear({ ir, perfiles, session }) {
     const sub = await supabase.storage.from("tickets").upload(ruta, foto.blob, { contentType: "image/jpeg" });
     if (sub.error) { setError(sub.error.message); return setEstado("revisar"); }
     const { data, error } = await supabase.from("tickets").insert({
-      ...t, total: t.total === "" ? null : Number(t.total), fecha: t.fecha || null, foto_path: ruta,
+      ...t, portal_url: normalizarUrl(t.portal_url) || null, total: t.total === "" ? null : Number(t.total), fecha: t.fecha || null, foto_path: ruta,
     }).select("id").single();
     if (error) { setError(error.message); return setEstado("revisar"); }
     if (t.portal_url && t.comercio) {
-      await supabase.from("portales_usuario").upsert({ comercio_clave: claveComercio(t.comercio), portal_url: t.portal_url, updated_at: new Date().toISOString() });
+      await supabase.from("portales_usuario").upsert({ comercio_clave: claveComercio(t.comercio), portal_url: normalizarUrl(t.portal_url), updated_at: new Date().toISOString() });
     }
     ir("detalle", { id: data.id });
   };
